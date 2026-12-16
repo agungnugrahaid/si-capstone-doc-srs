@@ -21,6 +21,8 @@ tell application "Microsoft Word"
 			end try
 		end repeat
 	end repeat
+	set toc to table of contents 1 of theDoc
+	update toc
 	save theDoc
 	close active document saving no
 end tell

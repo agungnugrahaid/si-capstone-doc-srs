@@ -115,6 +115,19 @@ for k in list(body)[:keep_upto]:
     if k.tag == qn("w:p"):
         pPr = k.find(qn("w:pPr"))
         st = pPr.find(qn("w:pStyle")) if pPr is not None else None
+        if text_of(k).strip() == "DAFTAR ISI":
+            # make Daftar Isi a real Heading 1 (same construction as DAFTAR TABEL/GAMBAR) so the TOC lists it
+            for child in list(pPr):
+                pPr.remove(child)
+            para = docx.text.paragraph.Paragraph(k, doc._body)
+            para.style = doc.styles["Heading 1"]
+            para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            para.paragraph_format.page_break_before = True
+            for r in list(k.iter(qn("w:r"))):
+                rPr = r.find(qn("w:rPr"))
+                if rPr is not None:
+                    r.remove(rPr)
+            continue
         if st is not None and st.get(qn("w:val")) in ("Judul1", "Judul2"):
             size = "32" if st.get(qn("w:val")) == "Judul1" else "28"
             st.set(qn("w:val"), "Normal")
@@ -709,6 +722,19 @@ for rel in doc.part.rels.values():
             done = True
 if not done:
     raise SystemExit("no bibliography customXml part in base document")
+
+# front matter pages (Daftar Isi/Tabel/Gambar) use real roman numbering so the TOC shows ii, iii, iv ...
+# (the template only faked it with PAGE \\* roman in the footer, so the TOC fields still printed arabic numbers)
+_front = doc.sections[1]
+_sp = _front._sectPr
+for _old in _sp.findall(qn("w:pgNumType")):
+    _sp.remove(_old)
+_pn = OxmlElement("w:pgNumType"); _pn.set(qn("w:fmt"), "lowerRoman")
+_cols = _sp.find(qn("w:cols"))
+(_cols.addprevious(_pn) if _cols is not None else _sp.append(_pn))
+for _it in _front.footer._element.iter(qn("w:instrText")):
+    if _it.text and "roman" in _it.text:
+        _it.text = " PAGE "
 
 # breathing room after headings (Heading 1: 18 pt, Heading 2: 10 pt)
 for _p in doc.paragraphs:
